@@ -1,0 +1,10 @@
+path: ../datasets/road_hazards
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: pothole
+  1: debris
+  2: pedestrian_at_risk
+  3: flood

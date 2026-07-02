@@ -1,0 +1,14 @@
+model: yolov8n.pt
+data: configs/data.yaml
+epochs: 100
+imgsz: 640
+batch: 16
+patience: 20
+seed: 42
+workers: 4
+project: runs/detect
+name: road_hazards_yolov8n
+exist_ok: false
+pretrained: true
+deterministic: true
+plots: true

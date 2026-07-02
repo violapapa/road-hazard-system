@@ -1,0 +1,4 @@
+Alembic migration environment for the Road Hazard Detection System.
+
+Schema changes must be generated and applied through Alembic. Application code
+must never call Base.metadata.create_all().

@@ -1,0 +1,17 @@
+model: yolov8n.pt
+data: configs/data.yaml
+epochs: 30
+imgsz: 416
+batch: 8
+patience: 8
+seed: 42
+device: cpu
+workers: 2
+cache: disk
+project: runs/detect
+name: road_hazards_yolov8n_cpu
+exist_ok: true
+pretrained: true
+deterministic: true
+plots: true
+verbose: true
