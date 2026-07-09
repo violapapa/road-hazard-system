@@ -1,5 +1,6 @@
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
 from app.domain.entities.hazard import HazardCandidate
 from app.domain.enums import SeverityLevel, UserRole
@@ -8,10 +9,11 @@ from app.infrastructure.database.repositories import (
     AIPipelineRepository,
     VideoRepository,
 )
+from app.infrastructure.database.models import HazardModel
 from tests.api.test_auth_rbac import create_user, login
 
 
-async def seed_hazard(session: AsyncSession) -> None:
+async def seed_hazard(session: AsyncSession):
     operator = await create_user(session, UserRole.OPERATOR)
     _, task = await VideoRepository(session).create_upload_with_task(
         operator_id=operator.id,
@@ -25,7 +27,7 @@ async def seed_hazard(session: AsyncSession) -> None:
     pipeline = AIPipelineRepository(session)
     hazard_class = (await pipeline.get_hazard_classes())["pothole"]
     frame = await pipeline.create_frame(task.id, 4, 2.0)
-    await pipeline.save_hazard(
+    hazard_id = await pipeline.save_hazard(
         HazardCandidate(
             frame_id=frame,
             processing_task_id=task.id,
@@ -39,6 +41,42 @@ async def seed_hazard(session: AsyncSession) -> None:
         5.0,
     )
     await pipeline.commit()
+    assert hazard_id is not None
+    return hazard_id
+
+
+async def test_planner_resolves_hazard_and_removes_it_from_active_results(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    hazard_id = await seed_hazard(db_session)
+    planner = await create_user(db_session, UserRole.PLANNER)
+    operator = await create_user(db_session, UserRole.OPERATOR)
+    planner_headers = {"Authorization": f"Bearer {await login(client, planner)}"}
+    operator_headers = {"Authorization": f"Bearer {await login(client, operator)}"}
+
+    forbidden = await client.delete(
+        f"/api/v1/hazards/{hazard_id}", headers=operator_headers
+    )
+    resolved = await client.delete(
+        f"/api/v1/hazards/{hazard_id}", headers=planner_headers
+    )
+    listed = await client.get("/api/v1/hazards", headers=planner_headers)
+    repeated = await client.delete(
+        f"/api/v1/hazards/{hazard_id}", headers=planner_headers
+    )
+    db_session.expire_all()
+    model = await db_session.scalar(
+        select(HazardModel).where(HazardModel.id == hazard_id)
+    )
+
+    assert forbidden.status_code == 403
+    assert resolved.status_code == 204
+    assert listed.status_code == 200
+    assert all(item["id"] != str(hazard_id) for item in listed.json()["items"])
+    assert repeated.status_code == 404
+    assert model is not None
+    assert model.resolved_at is not None
+    assert model.resolved_by_user_id == planner.id
 
 
 async def test_planner_hazard_zone_and_exports_share_filters(

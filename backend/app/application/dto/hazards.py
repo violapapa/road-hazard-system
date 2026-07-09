@@ -25,6 +25,8 @@ class HazardResponse(BaseModel):
     zone_id: UUID | None = None
     zone_name: str | None = None
     detected_at: datetime
+    resolved_at: datetime | None = None
+    resolved_by_user_id: UUID | None = None
 
 
 class HazardListResponse(BaseModel):

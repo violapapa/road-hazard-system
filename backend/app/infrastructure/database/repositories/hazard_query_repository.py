@@ -4,7 +4,7 @@ from uuid import UUID
 
 from geoalchemy2 import Geometry
 from geoalchemy2.elements import WKTElement
-from sqlalchemy import case, cast, func, select, true
+from sqlalchemy import case, cast, func, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.enums import SeverityLevel
@@ -57,6 +57,8 @@ class HazardQueryRepository:
                 containing_zone.c.id.label("zone_id"),
                 containing_zone.c.name.label("zone_name"),
                 HazardModel.detected_at,
+                HazardModel.resolved_at,
+                HazardModel.resolved_by_user_id,
             )
             .join(VideoFrameModel, VideoFrameModel.id == HazardModel.frame_id)
             .join(
@@ -80,7 +82,7 @@ class HazardQueryRepository:
         date_to: datetime | None = None,
         zone_id: UUID | None = None,
     ) -> list[dict]:
-        query = self._base_query(zone_id)
+        query = self._base_query(zone_id).where(HazardModel.resolved_at.is_(None))
         if class_code:
             query = query.where(HazardClassModel.code == class_code)
         if level:
@@ -108,9 +110,19 @@ class HazardQueryRepository:
         query = (
             self._base_query()
             .where(VideoUploadModel.id == video_id)
+            .where(HazardModel.resolved_at.is_(None))
             .order_by(VideoFrameModel.frame_timestamp_seconds)
         )
         return [dict(row._mapping) for row in (await self.session.execute(query)).all()]
+
+    async def resolve_hazard(self, hazard_id: UUID, resolver_id: UUID) -> bool:
+        result = await self.session.execute(
+            update(HazardModel)
+            .where(HazardModel.id == hazard_id, HazardModel.resolved_at.is_(None))
+            .values(resolved_at=func.now(), resolved_by_user_id=resolver_id)
+        )
+        await self.session.commit()
+        return bool(result.rowcount)
 
     async def create_zone(
         self, creator_id: UUID, name: str, coordinates: list[list[list[float]]]

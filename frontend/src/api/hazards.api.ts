@@ -26,6 +26,7 @@ export const hazardsApi = {
         timeout: 0,
       })
     ).data,
+  resolve: async (id: string) => api.delete(`/hazards/${id}`),
   zones: async () => (await api.get<Zone[]>('/zones')).data,
   createZone: async (payload: {
     name: string

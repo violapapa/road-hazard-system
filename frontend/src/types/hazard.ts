@@ -18,6 +18,8 @@ export interface Hazard {
   zone_id: string | null
   zone_name: string | null
   detected_at: string
+  resolved_at: string | null
+  resolved_by_user_id: string | null
 }
 
 export interface Zone {

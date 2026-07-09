@@ -16,7 +16,7 @@ Implemented:
 - Asynchronous processing with Redis + Celery.
 - AI pipeline contract for four hazard classes: `pothole`, `debris`, `pedestrian_at_risk`, and `flood`.
 - Processing states: `PENDING`, `EXTRACTING`, `INFERENCE`, `COMPLETED`, and `FAILED`.
-- Planner dashboard with map markers, heat layer, protected video playback, persistent hazard list per video, bounding-box/video synchronization, marker-to-video navigation, and hazard details including coordinates and zone.
+- Planner dashboard with map markers, heat layer, protected video playback, persistent hazard list per video, bounding-box/video synchronization, marker-to-video navigation, hazard resolution, and details including coordinates and zone.
 - Planner reports with filters and CSV/PDF export.
 - Admin user management, account status changes, role changes, AI configuration, audit log, support ticket management, and map-based zone management.
 - User preferences including dark mode, notification preference, and Planner map style preference.
@@ -86,6 +86,7 @@ Planners can:
 - See hazards persist in a list after they first appear in the video.
 - Click hazards/bounding boxes/markers to understand which video moment and map location belong together.
 - Filter hazards by class, severity, date, and Admin-defined zone.
+- Mark completed maintenance hazards as resolved so they leave the active map while remaining in the database and audit history.
 - Export reports as CSV or PDF.
 - Create support tickets.
 

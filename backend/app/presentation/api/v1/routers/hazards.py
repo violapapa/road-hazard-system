@@ -20,6 +20,9 @@ from app.infrastructure.database.models import VideoUploadModel
 from app.infrastructure.database.repositories.hazard_query_repository import (
     HazardQueryRepository,
 )
+from app.infrastructure.database.repositories.administration_repository import (
+    AdministrationRepository,
+)
 from app.infrastructure.database.session import get_session
 from app.presentation.api.v1.dependencies import require_admin, require_role
 
@@ -36,6 +39,26 @@ def repository(
 def hazard_list(rows: list[dict]) -> HazardListResponse:
     items = [HazardResponse(**row) for row in rows]
     return HazardListResponse(items=items, total=len(items))
+
+
+@router.delete("/hazards/{hazard_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def resolve_hazard(
+    hazard_id: UUID,
+    current_user: Annotated[User, Depends(require_planner_or_admin)],
+    repo: Annotated[HazardQueryRepository, Depends(repository)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> Response:
+    if not await repo.resolve_hazard(hazard_id, current_user.id):
+        raise HTTPException(status_code=404, detail="Active hazard not found.")
+    await AdministrationRepository(session).audit(
+        current_user.id,
+        "HAZARD_RESOLVED",
+        "hazard",
+        hazard_id,
+        {},
+    )
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/hazards", response_model=HazardListResponse)

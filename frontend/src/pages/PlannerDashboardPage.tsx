@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { hazardsApi } from '../api/hazards.api'
 import { MapView } from '../components/planner/MapView'
@@ -7,6 +7,7 @@ import { VideoPlayerOverlay } from '../components/planner/VideoPlayerOverlay'
 import type { Hazard } from '../types/hazard'
 
 export function PlannerDashboardPage() {
+  const queryClient = useQueryClient()
   const hazards = useQuery({
     queryKey: ['hazards'],
     queryFn: () => hazardsApi.list(),
@@ -26,6 +27,17 @@ export function PlannerDashboardPage() {
     enabled: Boolean(videoId),
   })
   const zones = useQuery({ queryKey: ['zones'], queryFn: hazardsApi.zones })
+  const resolveHazard = useMutation({
+    mutationFn: hazardsApi.resolve,
+    onSuccess: async () => {
+      setSelected(null)
+      setActive(null)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['hazards'] }),
+        queryClient.invalidateQueries({ queryKey: ['video-hazards'] }),
+      ])
+    },
+  })
   const videos = useMemo(
     () => [...new Set(hazards.data?.items.map((item) => item.video_id) ?? [])],
     [hazards.data],
@@ -95,6 +107,19 @@ export function PlannerDashboardPage() {
               </dd>
               <dt>Zone</dt>
               <dd>{selected.zone_name ?? 'Outside defined zones'}</dd>
+              <dt>Maintenance</dt>
+              <dd>
+                <button
+                  className="button danger-text"
+                  disabled={resolveHazard.isPending}
+                  onClick={() => {
+                    if (window.confirm('Mark this hazard as resolved and remove it from the active map?'))
+                      resolveHazard.mutate(selected.id)
+                  }}
+                >
+                  Mark as resolved
+                </button>
+              </dd>
             </dl>
           ) : (
             <p className="muted">

@@ -24,6 +24,8 @@ const hazard: Hazard = {
   zone_id: 'zone-1',
   zone_name: 'Central Tirana',
   detected_at: '2026-06-30T00:00:00Z',
+  resolved_at: null,
+  resolved_by_user_id: null,
 }
 
 describe('video overlay synchronization', () => {
