@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { hazardsApi } from '../../api/hazards.api'
 import type { Hazard } from '../../types/hazard'
-import { hazardsDiscoveredByTime } from './overlayGeometry'
+import { hazardsAtTime, hazardsDiscoveredByTime } from './overlayGeometry'
 
 const colors = { HIGH: '#ef4444', MEDIUM: '#facc15', LOW: '#22c55e' }
 export function VideoPlayerOverlay({
@@ -51,8 +51,11 @@ export function VideoPlayerOverlay({
     const context = overlay.getContext('2d')
     if (!context) return
     context.clearRect(0, 0, overlay.width, overlay.height)
-    visible.current = hazardsDiscoveredByTime(hazards, player.currentTime)
-    visible.current.forEach((hazard, index) => {
+    const currentlyVisible = hazardsAtTime(hazards, player.currentTime)
+    const discovered = hazardsDiscoveredByTime(hazards, player.currentTime)
+    const orderedHazards = hazardsDiscoveredByTime(hazards, Number.POSITIVE_INFINITY)
+    visible.current = currentlyVisible
+    currentlyVisible.forEach((hazard) => {
       context.strokeStyle = colors[hazard.severity_level]
       context.fillStyle = colors[hazard.severity_level]
       context.lineWidth = 4
@@ -63,7 +66,8 @@ export function VideoPlayerOverlay({
         hazard.bbox_height,
       )
       context.font = 'bold 18px sans-serif'
-      const label = `#${index + 1} ${hazard.class_label} ${(hazard.confidence_score * 100).toFixed(0)}%`
+      const listIndex = orderedHazards.findIndex((item) => item.id === hazard.id)
+      const label = `#${listIndex + 1} ${hazard.class_label} ${(hazard.confidence_score * 100).toFixed(0)}%`
       const width = context.measureText(label).width + 12
       context.fillRect(
         hazard.bbox_x,
@@ -78,11 +82,9 @@ export function VideoPlayerOverlay({
         Math.max(18, hazard.bbox_y - 6),
       )
     })
-    setVisibleHazards(visible.current)
-    if (!visible.current.some((item) => item.id === linkedHazardId))
-      setLinkedHazardId(null)
-    const linked = visible.current.find((item) => item.id === linkedHazardId)
-    const latestGeolocated = [...visible.current]
+    setVisibleHazards(discovered)
+    const linked = discovered.find((item) => item.id === linkedHazardId)
+    const latestGeolocated = [...currentlyVisible]
       .reverse()
       .find((item) => item.latitude != null)
     onActive(linked ?? latestGeolocated ?? null)
